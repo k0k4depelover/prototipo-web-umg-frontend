@@ -1,0 +1,209 @@
+import {useState, useEffect} from "react";
+
+
+const API = "/api";
+
+// Valores para resetear despues de guardar
+const vacio={Id:"", Nombre:"", Correo:"", Cumpleanios:"" }
+
+
+export default function App() {
+    const [empleados, setEmpleados] = useState([]);
+    const [form, setForm] = useState(vacio);
+    const [idSeleccionado, setIdSeleccionado] = useState(null);
+    const[busqueda, setBusqueda] = useState("");
+    const[tipoBusqueda, setTipoBusqueda] = useState();
+    const[error, setError]=useState("");
+
+    useEffect(()=> {cargarTodos(); }, []);
+
+    async function cargarTodos(){
+        const res= await fetch(`${API}/empleados/`);
+        setEmpleados(await res.json());
+}
+
+    async function buscar(){
+        if(!busqueda) return cargarTodos();
+
+        const rutas = {
+            Nombre: await fetch(`${API}/empleados/Nombre/${busqueda}`),
+            IdNumero: await fetch(`${API}/empleados/IdNumero/${busqueda}`),
+            // Borrar el get PK de la API
+            Correo : await fetch(`${API}/empleados/Correo/${busqueda}`),
+            };
+       const res=await fetch(rutas[tipoBusqueda]);
+       if(res.ok){
+           const data = await res.json()
+           setEmpleados(Array.isArray(data) ? data :[data]);
+           setError("");
+	}
+        else{
+            setError("No se encontro el empleado");
+            setEmpleados([]);
+	}
+}
+
+    async function guardar(){
+    if(idSeleccionado){
+        await fetch(`${API}/empleados/${idSeleccionado}`, {
+	    method: "PUT",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify(form),
+	});
+
+    }
+    else{
+        await fetch(`${API}/empleados/`, {
+        method: "POST",
+        headers : {"Content-Type": "application/json"},
+        body: JSON.stringify(form), });
+
+    }
+    setForm(vacio);
+    setIdSeleccionado(null);
+    cargarTodos();
+}
+
+async function eliminar(id){
+    if (!window.confirm("Desea elimiar al empleado?")) return;
+    await fetch(`${API}/empleados/${id}`, {
+    method: "DELETE"
+    });
+    cargarTodos();
+}
+
+function seleccionarEmp(emp){
+    setIdSeleccionado(emp.IdPK);
+    setForm({
+        Id: emp.IdNumero,
+        Nombre: emp.Nombre,
+        Correo: emp.Correo,
+        Cumpleanios: emp.Cumpleanios,
+    });
+}
+
+
+function nuevo(){
+    setForm(vacio);
+    setIdSeleccionado(null);
+}
+
+
+  return (
+    <div style={s.app}>
+      <h2 style={s.titulo}>Mantenimiento Empleados</h2>
+
+      {/* Barra de búsqueda */}
+      <div style={s.busquedaBar}>
+        <select style={s.select} value={tipoBusqueda}
+          onChange={e => setTipoBusqueda(e.target.value)}>
+          <option>Nombre</option>
+          <option>IdNumero</option>
+          <option>Correo</option>
+          <option>IdPK</option>
+        </select>
+        <input style={s.inputBus} placeholder="Buscar..."
+          value={busqueda} onChange={e => setBusqueda(e.target.value)}
+          onKeyDown={e => e.key === "Enter" && buscar()} />
+        <button style={s.btnBuscar} onClick={buscar}>Buscar</button>
+        <button style={s.btnNeutro} onClick={() => { setBusqueda(""); cargarTodos(); }}>
+          Limpiar
+        </button>
+      </div>
+
+      {error && <p style={s.error}>{error}</p>}
+
+      <div style={s.contenido}>
+        {/* Tabla */}
+        <div style={s.tablaWrap}>
+          <table style={s.tabla}>
+            <thead>
+              <tr>
+                {["PK","IdNumero","Nombre","Correo","Cumpleaños"].map(h => (
+                  <th key={h} style={s.th}>{h}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {empleados.map(emp => (
+                <tr key={emp.IdPK}
+                  style={{ ...s.tr, background: idSeleccionado === emp.IdPK ? "#dbeafe" : "white" }}
+                  onClick={() => seleccionarEmp(emp)}>
+                  <td style={s.td}>{emp.IdPK}</td>
+                  <td style={s.td}>{emp.Id}</td>
+                  <td style={s.td}>{emp.Nombre}</td>
+                  <td style={s.td}>{emp.Correo}</td>
+                  <td style={s.td}>{emp.Cumpleanios}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+
+          {/* Botones tabla */}
+          <div style={s.botonesTabla}>
+            <button style={s.btnNuevo} onClick={nuevo}>Nuevo</button>
+            <button style={s.btnEliminar}
+              onClick={() => idSeleccionado && eliminar(idSeleccionado)}
+              disabled={!idSeleccionado}>
+              Borrar
+            </button>
+          </div>
+        </div>
+
+        {/* Formulario lateral */}
+        <div style={s.formulario}>
+          <label style={s.label}>Número Identificación</label>
+          <input style={s.input} value={form.Id}
+            onChange={e => setForm({ ...form, Id: e.target.value })} />
+
+          <label style={s.label}>Nombre</label>
+          <input style={s.input} value={form.Nombre}
+            onChange={e => setForm({ ...form, Nombre: e.target.value })} />
+
+          <label style={s.label}>Correo Electrónico</label>
+          <input style={s.input} value={form.Correo}
+            onChange={e => setForm({ ...form, Correo: e.target.value })} />
+
+          <label style={s.label}>Cumpleaños</label>
+          <input style={s.input} type="date" value={form.Cumple}
+            onChange={e => setForm({ ...form, Cumpleanios: e.target.value })} />
+
+          <button style={s.btnGrabar} onClick={guardar}>
+            {idSeleccionado ? "Actualizar" : "Grabar"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const s = {
+  app:         { fontFamily: "sans-serif", padding: 24, maxWidth: 1100, margin: "0 auto" },
+  titulo:      { marginBottom: 16, color: "#1e3a5f" },
+  busquedaBar: { display: "flex", gap: 8, marginBottom: 12, alignItems: "center" },
+  select:      { padding: "6px 8px", borderRadius: 4, border: "1px solid #ccc" },
+  inputBus:    { flex: 1, padding: "6px 10px", borderRadius: 4, border: "1px solid #ccc" },
+  btnBuscar:   { padding: "6px 16px", background: "#1e3a5f", color: "white", border: "none", borderRadius: 4, cursor: "pointer" },
+  btnNeutro:   { padding: "6px 16px", background: "#6b7280", color: "white", border: "none", borderRadius: 4, cursor: "pointer" },
+  error:       { color: "red", marginBottom: 8 },
+  contenido:   { display: "flex", gap: 24 },
+  tablaWrap:   { flex: 1 },
+  tabla:       { width: "100%", borderCollapse: "collapse", border: "1px solid #ddd" },
+  th:          { background: "#1e3a5f", color: "white", padding: "8px 12px", textAlign: "left" },
+  tr:          { cursor: "pointer", borderBottom: "1px solid #eee" },
+  td:          { padding: "7px 12px" },
+  botonesTabla:{ display: "flex", gap: 8, marginTop: 12 },
+  btnNuevo:    { padding: "6px 20px", background: "#2563eb", color: "white", border: "none", borderRadius: 4, cursor: "pointer" },
+  btnEliminar: { padding: "6px 20px", background: "#dc2626", color: "white", border: "none", borderRadius: 4, cursor: "pointer" },
+  formulario:  { width: 260, display: "flex", flexDirection: "column", gap: 8 },
+  label:       { fontSize: 13, color: "#374151", fontWeight: 600 },
+  input:       { padding: "6px 10px", borderRadius: 4, border: "1px solid #ccc", fontSize: 14 },
+  btnGrabar:   { marginTop: 8, padding: "8px", background: "#16a34a", color: "white", border: "none", borderRadius: 4, cursor: "pointer", fontWeight: 600 },
+};
+
+
+
+
+
+
+
