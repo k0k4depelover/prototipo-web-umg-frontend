@@ -2,7 +2,7 @@
 import { useState, useEffect } from "react";
 
 const API = "/api";
-const vacio = { Id: "", Nombre: "", Correo: "", Cumpleanios: "" };
+const vacio = { IdNumero: "", Nombre: "", Correo: "", Cumpleanios: "" };
 
 function NexaraHeader() {
   return (
@@ -215,24 +215,38 @@ export default function App() {
     }
   }
 
-  async function guardar() {
-    if (idSeleccionado) {
-      await fetch(`${API}/empleados/${idSeleccionado}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
-      });
-    } else {
-      await fetch(`${API}/empleados/`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
-      });
+
+async function guardar() {
+  try {
+    const url = idSeleccionado 
+      ? `${API}/empleados/${idSeleccionado}`
+      : `${API}/empleados/`;
+    const method = idSeleccionado ? "PUT" : "POST";
+
+    const res = await fetch(url, {
+      method,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(form),
+    });
+
+    if (!res.ok) {
+      const err = await res.json();
+      console.log("ERROR del backend:", err);
+      console.log("Body que enviamos:", form);             // ← Y ESTO
+      setError(`Error ${res.status}: ${JSON.stringify(err.detail)}`);
+      return;
     }
+
     setForm(vacio);
     setIdSeleccionado(null);
+    setError("");
     cargarTodos();
+  } catch (e) {
+    console.log("Error de red:", e);
+    setError("Error de conexión");
   }
+}
+
 
   async function eliminar(id) {
     await fetch(`${API}/empleados/${id}`, { method: "DELETE" });
@@ -244,7 +258,7 @@ export default function App() {
   function seleccionarEmp(emp) {
     setIdSeleccionado(emp.IdPK);
     setForm({
-      Id: emp.Id,
+      Id: emp.IdNumero,
       Nombre: emp.Nombre,
       Correo: emp.Correo,
       Cumpleanios: emp.Cumpleanios,
@@ -325,7 +339,7 @@ export default function App() {
                   onClick={() => seleccionarEmp(emp)}
                 >
                   <td style={s.td}>{emp.IdPK}</td>
-                  <td style={s.td}>{emp.Id}</td>
+                  <td style={s.td}>{emp.IdNumero}</td>
                   <td style={s.td}>{emp.Nombre}</td>
                   <td style={s.td}>{emp.Correo}</td>
                   <td style={s.td}>{emp.Cumpleanios}</td>
@@ -353,8 +367,8 @@ export default function App() {
           <label style={s.label}>Número Identificación</label>
           <input
             style={s.input}
-            value={form.Id}
-            onChange={(e) => setForm({ ...form, Id: e.target.value })}
+            value={form.IdNumero}
+            onChange={(e) => setForm({ ...form, IdNumero: e.target.value })}
           />
 
           <label style={s.label}>Nombre</label>
